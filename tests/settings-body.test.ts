@@ -41,6 +41,23 @@ describe("parseGeneralSettingsBody", () => {
 		assert.equal(parseGeneralSettingsBody({ dictationLanguage: "klingon" }).ok, false);
 		assert.equal(parseGeneralSettingsBody({ dictationLanguage: 3 }).ok, false);
 	});
+
+	it("readAloudRate: a number within [0.5, 1.5] passes (rounded to 2dp); outside/typed-wrong is a 400", () => {
+		const r = parseGeneralSettingsBody({ readAloudRate: 0.7 });
+		assert.ok(r.ok);
+		assert.deepEqual(r.settings, { readAloudRate: 0.7 });
+		const rounded = parseGeneralSettingsBody({ readAloudRate: 0.666 });
+		assert.ok(rounded.ok);
+		assert.equal(rounded.settings.readAloudRate, 0.67, "rounded to 2dp");
+		// bounds are inclusive
+		assert.ok(parseGeneralSettingsBody({ readAloudRate: 0.5 }).ok);
+		assert.ok(parseGeneralSettingsBody({ readAloudRate: 1.5 }).ok);
+		// out of range / wrong type / non-finite → 400
+		assert.equal(parseGeneralSettingsBody({ readAloudRate: 0.4 }).ok, false);
+		assert.equal(parseGeneralSettingsBody({ readAloudRate: 1.6 }).ok, false);
+		assert.equal(parseGeneralSettingsBody({ readAloudRate: "0.7" }).ok, false);
+		assert.equal(parseGeneralSettingsBody({ readAloudRate: NaN }).ok, false);
+	});
 });
 
 describe("parseAgentSettingsBody", () => {

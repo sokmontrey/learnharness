@@ -20,7 +20,7 @@ import {
 describe("FACTORY_SETTINGS (the compiled factory layer)", () => {
 	it("pins the owner-decided defaults", () => {
 		assert.equal(CURRENT_SETTINGS_VERSION, 1);
-		assert.deepEqual(FACTORY_SETTINGS.general, { autoUpdate: true, dictationLanguage: "en" });
+		assert.deepEqual(FACTORY_SETTINGS.general, { autoUpdate: true, dictationLanguage: "en", readAloudRate: 0.7 });
 		// wave 7 collapse: the master switch ONLY + the extraction-UX
 		// redesign's chunk budget (2026-09-24); doubled to 8192 with the
 		// digest-aware redesign (2026-09-30), then HALVED BACK to 4096
@@ -137,6 +137,16 @@ describe("sanitizeUserSettings", () => {
 		assert.ok(low);
 		assert.equal(low.appearance?.proseFontSize, 12);
 		assert.equal(low.appearance?.mdRendering?.headingWeight, 100);
+	});
+
+	it("readAloudRate clamps into [0.5, 1.5] and rounds to 2dp; junk drops", () => {
+		assert.equal(sanitizeUserSettings({ general: { readAloudRate: 2 } })?.general?.readAloudRate, 1.5);
+		assert.equal(sanitizeUserSettings({ general: { readAloudRate: 0.1 } })?.general?.readAloudRate, 0.5);
+		assert.equal(sanitizeUserSettings({ general: { readAloudRate: 0.666 } })?.general?.readAloudRate, 0.67);
+		for (const junk of [NaN, Infinity, "0.7", null, true]) {
+			const dropped = sanitizeUserSettings({ general: { readAloudRate: junk } });
+			assert.equal(dropped?.general?.readAloudRate, undefined, `junk ${String(junk)} drops`);
+		}
 	});
 
 	it("invalid colors become null (the factory default), valid ones pass", () => {

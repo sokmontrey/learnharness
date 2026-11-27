@@ -242,11 +242,11 @@ export function ListeningDock({
 			</div>
 
 			<div className="flex items-center justify-end gap-2 border-t border-border/60 px-4 py-3">
-				<Button type="button" variant="ghost" size="sm" disabled={compactionRunning} onClick={skip} data-testid="listening-skip">
+				<Button type="button" variant="ghost" size="sm" disabled={compactionRunning} onClick={(e) => { e.stopPropagation(); skip(); }} data-testid="listening-skip">
 					<SkipForwardIcon className="size-3.5" />
 					Skip
 				</Button>
-				<Button type="button" size="sm" disabled={compactionRunning || typed.trim().length === 0} onClick={submit} data-testid="listening-submit">
+				<Button type="button" size="sm" disabled={compactionRunning || typed.trim().length === 0} onClick={(e) => { e.stopPropagation(); submit(); }} data-testid="listening-submit">
 					Submit
 				</Button>
 			</div>

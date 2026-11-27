@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, CornerDownLeftIcon, HeadphonesIcon, SquareIcon } from "lucide-react";
+import { ArrowRightIcon, CornerDownLeftIcon, HeadphonesIcon, HeadphoneOffIcon, SquareIcon } from "lucide-react";
 import { DictationTextarea } from "@/components/dictation-text";
 import { cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
@@ -53,6 +53,8 @@ export function Composer({
 	onNext,
 	onListenPractice,
 	listenNotice,
+	agentListeningPaused,
+	onAgentListeningPausedChange,
 }: {
 	busy: boolean;
 	value: string;
@@ -82,6 +84,9 @@ export function Composer({
 	onListenPractice?: () => void;
 	/** Shown when Listen was tapped without a valid selection. */
 	listenNotice?: string | null;
+	/** Agent listening dock skipped on each turn (manual Listen still available). */
+	agentListeningPaused?: boolean;
+	onAgentListeningPausedChange?: (paused: boolean) => void;
 }) {
 	const act = () => {
 		const action = enterAction({ busy, canSend, nextProblem });
@@ -128,16 +133,42 @@ export function Composer({
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
 			{onListenPractice && (
-				<button
-					type="button"
-					data-testid="composer-listen-practice"
-					aria-label="Listening practice from selection"
-					title={listenNotice ?? "Highlight French in the transcript, then listen and type"}
-					onClick={onListenPractice}
-					className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-				>
-					<HeadphonesIcon className="size-4" />
-				</button>
+				<>
+					{onAgentListeningPausedChange && (
+						<button
+							type="button"
+							data-testid="composer-agent-listening-toggle"
+							aria-pressed={Boolean(agentListeningPaused)}
+							aria-label={
+								agentListeningPaused
+									? "Agent listening practice off — turn on"
+									: "Agent listening practice on each turn — turn off"
+							}
+							title={
+								agentListeningPaused
+									? "Agent listening off (skipped until you turn it back on)"
+									: "Turn off automatic listening after each teacher turn"
+							}
+							onClick={() => onAgentListeningPausedChange(!agentListeningPaused)}
+							className={cn(
+								"flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-border bg-background transition-colors hover:bg-accent hover:text-foreground",
+								agentListeningPaused ? "text-muted-foreground/50" : "text-muted-foreground",
+							)}
+						>
+							{agentListeningPaused ? <HeadphoneOffIcon className="size-4" /> : <HeadphonesIcon className="size-4" />}
+						</button>
+					)}
+					<button
+						type="button"
+						data-testid="composer-listen-practice"
+						aria-label="Listening practice from selection"
+						title={listenNotice ?? "Highlight French in the transcript, then listen and type"}
+						onClick={onListenPractice}
+						className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					>
+						<HeadphonesIcon className="size-4" />
+					</button>
+				</>
 			)}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance

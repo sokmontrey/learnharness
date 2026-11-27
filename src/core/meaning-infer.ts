@@ -48,8 +48,35 @@ export const meaningClueObject = Type.Object({
 
 export type MeaningClue = Static<typeof meaningClueObject>;
 
+/** Persisted Deviner run (transcript card) — UI-only archive. */
+export interface MeaningInferNoteDetails {
+	targetMessageId: string;
+	pointer: string;
+	guess: string;
+	target: string;
+	/** Standalone French gloss shown before clues. */
+	directGloss: string;
+	clues: MeaningClue[];
+	definition: string;
+	example: string;
+	caveat?: string;
+	helperHint?: string;
+}
+
 export const meaningInferSuccessObject = Type.Object({
 	target: Type.String({ description: "The learner's selection, normalized (lemma or phrase as in the text)." }),
+	directGloss: Type.String({
+		description:
+			"PRIMARY: explain the selection in simple French ONLY — no quotes, no relation labels. " +
+			"Full sentence(s); vocab reuse words the learner has already seen in the lesson window; " +
+			"CEFR-aware best guess (often A2–B1). This is read BEFORE clues.",
+	}),
+	helperHint: Type.Optional(
+		Type.String({
+			description:
+				"Optional French line inviting clues below when directGloss may still be hard, e.g. Si ce n'est pas clair, lis les indices.",
+		}),
+	),
 	guessPrompt: Type.String({
 		description: "French question inviting a guess, e.g. À ton avis, que veut dire … ici ?",
 	}),
@@ -135,6 +162,7 @@ export function meaningInferProblems(input: MeaningInferResult, opts: MeaningInf
 	const problems: string[] = [];
 	const target = success.target.trim();
 	if (!target) problems.push("target is empty.");
+	if (!success.directGloss.trim()) problems.push("directGloss is empty.");
 	if (!success.guessPrompt.trim()) problems.push("guessPrompt is empty.");
 	if (!success.definition.trim()) problems.push("definition is empty.");
 	if (!success.example.trim()) problems.push("example is empty.");

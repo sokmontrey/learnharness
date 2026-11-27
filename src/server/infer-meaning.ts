@@ -11,7 +11,9 @@ import {
 	type ModelsNotConfigured,
 	type ProviderKeyMissing,
 } from "../core/settings.ts";
-import type { MeaningInferResult } from "../core/meaning-infer.ts";
+import type { MeaningInferNoteDetails, MeaningInferResult } from "../core/meaning-infer.ts";
+import { newMeaningInferNoteMessage } from "../core/native-messages.ts";
+import { emit } from "../core/events.ts";
 import { resolveRoleSpec } from "../core/settings-resolution.ts";
 import { providerKeyPresent } from "./keys.ts";
 import { stores } from "./stores.ts";
@@ -50,4 +52,27 @@ export async function inferMeaningPart(
 	} catch (err) {
 		return { ok: false, status: 502, body: { error: err instanceof Error ? err.message : "Infer meaning failed" } };
 	}
+}
+
+export interface MeaningInferNoteOutcome {
+	ok: true;
+}
+
+export interface MeaningInferNoteRefusal {
+	ok: false;
+	status: number;
+	body: { error: string };
+}
+
+export function insertMeaningInferNote(
+	chatId: string,
+	details: MeaningInferNoteDetails,
+): MeaningInferNoteOutcome | MeaningInferNoteRefusal {
+	const record = stores.chatStore.getChat(chatId);
+	if (!record) return { ok: false, status: 404, body: { error: "Unknown chat" } };
+	if (!details.definition.trim()) return { ok: false, status: 400, body: { error: "Nothing to insert" } };
+	const merged = [...record.messages, newMeaningInferNoteMessage(details)];
+	stores.chatStore.saveMessages(chatId, merged);
+	emit("record-changed", { chatId });
+	return { ok: true };
 }

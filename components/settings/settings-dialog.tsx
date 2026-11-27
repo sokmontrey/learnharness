@@ -35,6 +35,8 @@ import {
 	CURRENT_SETTINGS_VERSION,
 	DICTATION_LANGUAGES,
 	FACTORY_SETTINGS,
+	READ_ALOUD_RATE_MAX,
+	READ_ALOUD_RATE_MIN,
 	isDictationLanguage,
 	type AgentSettings,
 	type AppearanceSettings,
@@ -43,7 +45,7 @@ import {
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
-import { SettingsSection, SettingsRow, ThinSelect, Toggle } from "./controls.tsx";
+import { SettingsSection, SettingsRow, RangeSlider, ThinSelect, Toggle } from "./controls.tsx";
 import { AgentSection } from "./agent-section.tsx";
 import type { ModelsSettings } from "@/src/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "@/components/menu-shell";
@@ -82,6 +84,8 @@ const DialogContext = createContext<{ open: (section?: string, row?: string) => 
  *  stream vocabulary. Exported for the copy pin (tooltip-mechanism test). */
 export const AUTO_UPDATE_HINT = "Automatic updates arrive in an upcoming release";
 export const DICTATION_LANGUAGE_HINT = "The language you speak when dictating — Multilingual detects it and handles mixed speech";
+/** The read-aloud speed row's hint (per-message French read-aloud). */
+export const READ_ALOUD_SPEED_HINT = "Playback speed for reading a response aloud";
 
 export function SettingsDialogProvider({
 	children,
@@ -399,6 +403,24 @@ export function SettingsDialogBody({
 												</option>
 											))}
 										</ThinSelect>
+									</SettingsRow>
+									<SettingsRow
+										label="Read-aloud speed"
+										hint={READ_ALOUD_SPEED_HINT}
+										testid="row-read-aloud-speed"
+									>
+										<RangeSlider
+											value={record.general?.readAloudRate ?? FACTORY_SETTINGS.general.readAloudRate}
+											min={READ_ALOUD_RATE_MIN}
+											max={READ_ALOUD_RATE_MAX}
+											step={0.05}
+											ariaLabel="read-aloud speed"
+											testid="slider-read-aloud-speed"
+											format={(rate) => `${rate.toFixed(2)}×`}
+											onCommit={(rate) => {
+												void write("general", { ...record.general, readAloudRate: rate });
+											}}
+										/>
 									</SettingsRow>
 								</SettingsSection>
 							)}

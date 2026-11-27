@@ -248,7 +248,17 @@ export interface GeneralSettings {
 	 *  pre-setting behavior: nova-3 with no language param is English).
 	 *  "multi" is nova-3's multilingual code-switching mode. */
 	dictationLanguage?: DictationLanguage;
+	/** Playback speed for per-message read-aloud (default 0.7). Applied as
+	 *  HTMLAudioElement.playbackRate — ElevenLabs has no speed parameter. */
+	readAloudRate?: number;
 }
+
+/** Per-message read-aloud speed bounds. 0.5–1.5 covers half-speed study
+ *  playback through a brisk re-read; 0.7 is the factory default (slower
+ *  than natural pace, the study-listening register). */
+export const READ_ALOUD_RATE_MIN = 0.5;
+export const READ_ALOUD_RATE_MAX = 1.5;
+export const READ_ALOUD_RATE_DEFAULT = 0.7;
 
 /** The dictation languages offered — nova-3's multilingual set (each also
  *  streams monolingually), in picker order with their display labels. */
@@ -433,7 +443,7 @@ export interface FactorySettings {
 
 export const FACTORY_SETTINGS: FactorySettings = {
 	version: CURRENT_SETTINGS_VERSION,
-	general: { autoUpdate: true, dictationLanguage: "en" },
+	general: { autoUpdate: true, dictationLanguage: "en", readAloudRate: READ_ALOUD_RATE_DEFAULT },
 	appearance: {
 		mode: "dark",
 		background: null, // the dark default (#141414) lives in the mode's derivation curve
@@ -479,6 +489,13 @@ function sanitizeGeneral(raw: Record<string, unknown>): GeneralSettings {
 	const autoUpdate = boolOrDrop(raw.autoUpdate);
 	if (autoUpdate !== undefined) out.autoUpdate = autoUpdate;
 	if (isDictationLanguage(raw.dictationLanguage)) out.dictationLanguage = raw.dictationLanguage;
+	// Read-aloud speed: clamp-never-reject (the sanitizer's discipline). A
+	// finite number rounds to 2dp and clamps into [0.5, 1.5]; anything else
+	// drops to the factory default at resolution.
+	const rate = raw.readAloudRate;
+	if (typeof rate === "number" && Number.isFinite(rate)) {
+		out.readAloudRate = clamp(Math.round(rate * 100) / 100, READ_ALOUD_RATE_MIN, READ_ALOUD_RATE_MAX);
+	}
 	return out;
 }
 

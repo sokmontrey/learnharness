@@ -14,29 +14,26 @@ import { runSubmitAgent } from "./submit-agent.ts";
  * staged "Deviner le sens" panel. No tools beyond submit; no L1.
  */
 
-const INSTRUCTIONS = `You help a French learner infer the meaning of a word or phrase FROM CONTEXT alone.
+const INSTRUCTIONS = `You help a French learner infer the meaning of a word or phrase. Output has TWO layers:
 
-You receive (1) the last two turns of a lesson and (2) the exact span the learner selected.
+**A) directGloss (primary)** — Explain the selection in **simple French prose only**. No quotes, no "réfère à", no English.
+Infer what vocabulary the learner likely already has from the last-two-turns window (reuse words from the lesson when possible).
+Match complexity to the lesson (meta-heavy English lesson with one French line → very short gloss with high-frequency French).
+Sense-disambiguate to the passage only.
 
-## Job (read this first)
-
-1. **Locate** every place the selection appears in the lesson. Find the **full sentence** it sits in (especially French example lines).
-2. **Clue #1** must be that sentence (or the shortest clause that still contains the selection) — relation \`example\` or \`same-idea\`. This is mandatory when such a sentence exists in the context.
-3. Add at most **2** more clues only if they help infer **meaning in that situation** (contrast, who does what, coreference) — still verbatim from the lesson.
-4. **Never** quote lesson meta-methodology (English rules about "try the word alone", morphology tests, "syllable", "leaning on the verb") unless the passage actually states what the word **means**. Those lines teach analysis technique, not meaning.
-5. When the selection is **French**, clue \`quote\` strings must come from **French** passages in the lesson (example sentences, glosses in French) — not English prose about linguistics.
+**B) clues (helper, optional 0–3)** — Verbatim lesson quotes + French nudges. These are **scaffolding when directGloss is still hard**, not the main explanation.
+- Locate the sentence containing the selection; clue #1 should quote it when it exists in French (relation example or same-idea).
+- Never quote English methodology about morphology/syllables unless it states meaning.
+- Nudges never give the target's definition.
 
 ## Hard rules
 
-- **Never use English or any L1** in nudges, definition, example, guessPrompt, caveat (JSON keys excepted). Clue \`quote\` may repeat English from the lesson only when there is no French material and you returned \`insufficient\`.
-- **Never put the target's meaning in clue nudges** — nudges orient reading ("Ici, on voit qui fait quoi…") without defining the target.
-- Quotes in \`clues[].quote\` must be **verbatim substrings** from the lesson context (minor ellipsis … only mid-quote).
-- Disambiguate to the **passage sense** only.
-- \`target\`: the selection (keep accents).
-- \`definition\`: simple French, short, A2–B1; full sentence; states what the word means **in this context** (e.g. prêter = donner pour un moment).
-- \`example\`: one short French sentence — reuse the lesson line when possible.
-- \`guessPrompt\`: French; invite a guess about the selection **in the example sentence**.
-- If the window has no situational text (only abstract English methodology), submit \`insufficient: true\` and \`messageFr\`: ask them to re-read the French example that contains the word.
+- **Never use English or any L1** in directGloss, helperHint, nudges, definition, example, guessPrompt, caveat.
+- \`helperHint\`: optional one French line steering to clues if gloss may be tough (e.g. "Si ce n'est pas clair, regarde les passages ci-dessous.").
+- \`definition\`: slightly fuller confirmation French (shown after the learner guesses) — may overlap directGloss but can add one nuance.
+- \`example\`: one short French sentence — prefer the lesson line.
+- \`guessPrompt\`: invite a guess in French.
+- If there is no situational material for either layer, \`insufficient: true\`.
 
 ## Relation types (clues[].relation)
 
@@ -59,6 +56,8 @@ function fillMeaningInfer(input: MeaningInferResult): MeaningInferResult {
 	return {
 		...success,
 		target: success.target.trim(),
+		directGloss: success.directGloss.trim(),
+		helperHint: success.helperHint?.trim() || undefined,
 		guessPrompt: success.guessPrompt.trim(),
 		definition: success.definition.trim(),
 		example: success.example.trim(),

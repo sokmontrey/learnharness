@@ -10,8 +10,8 @@ const EXCLUDED = [
 ].join(",");
 
 interface TextPoint { node: Text; offset: number }
-interface DisplayCharacter { start: TextPoint; end: TextPoint; collapsedSpace: boolean }
-interface DisplayRun { text: string; characters: DisplayCharacter[] }
+export interface DisplayCharacter { start: TextPoint; end: TextPoint; collapsedSpace: boolean }
+export interface DisplayRun { text: string; characters: DisplayCharacter[] }
 
 const BLOCK_DISPLAYS = new Set(["block", "flex", "grid", "list-item", "table", "table-row", "table-cell", "table-caption", "flow-root"]);
 
@@ -22,8 +22,9 @@ function styleOf(element: Element): CSSStyleDeclaration | null {
 	return typeof view?.getComputedStyle === "function" ? view.getComputedStyle(element) : null;
 }
 
-function hidden(element: Element, style: CSSStyleDeclaration | null): boolean {
+function hidden(element: Element, style: CSSStyleDeclaration | null, extraExclude = ""): boolean {
 	return element.matches(EXCLUDED)
+		|| (!!extraExclude && element.matches(extraExclude))
 		|| !!style && (style.display === "none" || style.visibility === "hidden"
 			|| style.visibility === "collapse" || style.opacity === "0" || style.contentVisibility === "hidden");
 }
@@ -37,8 +38,10 @@ function displayedRoot(root: Element): boolean {
 
 /** Preserve a source-point map while collapsing ordinary HTML whitespace.
  * This lets a phrase span inline markup, without concatenating separate cards
- * or paragraphs. Preformatted code/user text keeps its literal whitespace. */
-function displayRuns(root: Element): DisplayRun[] {
+ * or paragraphs. Preformatted code/user text keeps its literal whitespace.
+ * `extraExclude` is an ADDITIONAL selector (e.g. read-aloud skips code) —
+ * Find passes none, so its behavior is unchanged. */
+export function displayRuns(root: Element, extraExclude = ""): DisplayRun[] {
 	const runs: DisplayRun[] = [];
 	let text = "";
 	let characters: DisplayCharacter[] = [];
@@ -68,7 +71,7 @@ function displayRuns(root: Element): DisplayRun[] {
 	};
 	const visit = (element: Element) => {
 		const style = styleOf(element);
-		if (hidden(element, style)) return;
+		if (hidden(element, style, extraExclude)) return;
 		if (element.tagName === "BR") { flush(); return; }
 		const block = !!style && BLOCK_DISPLAYS.has(style.display);
 		// Without a CSS OM (test DOMs), the HTML defaults stand: only pre-family
@@ -88,7 +91,7 @@ function displayRuns(root: Element): DisplayRun[] {
 
 /** Minimal AbstractRange stand-in for DOMs without live Range support
  *  (linkedom in tests). Real browsers always take document.createRange. */
-class StaticRangeLike {
+export class StaticRangeLike {
 	startContainer: Node = null as unknown as Node;
 	startOffset = 0;
 	endContainer: Node = null as unknown as Node;

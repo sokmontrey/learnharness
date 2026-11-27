@@ -10,6 +10,8 @@ import {
 
 const GOLDEN_SUCCESS: MeaningInferResult = {
 	target: "affiner",
+	directGloss: "Ici, le fromage devient plus fort en goût avant d'être mangé.",
+	helperHint: "Si ce n'est pas clair, lis les passages ci-dessous.",
 	guessPrompt: "À ton avis, que veut dire « affiner » ici ?",
 	clues: [
 		{
@@ -35,6 +37,10 @@ describe("meaning-infer", () => {
 
 	it("meaningInferProblems rejects empty target", () => {
 		assert.ok(meaningInferProblems({ ...GOLDEN_SUCCESS, target: "  " }).length > 0);
+	});
+
+	it("meaningInferProblems rejects empty directGloss", () => {
+		assert.ok(meaningInferProblems({ ...GOLDEN_SUCCESS, directGloss: "  " }).length > 0);
 	});
 
 	it("meaningInferProblems accepts insufficient payload", () => {
@@ -67,6 +73,7 @@ Teacher: Il prête son livre à ses voisins.`;
 		const bad: MeaningInferResult = {
 			...GOLDEN_SUCCESS,
 			target: "prête",
+			directGloss: "Donner quelque chose à quelqu'un pour un moment.",
 			clues: [
 				{
 					quote: "The test: try to stand the word alone.",

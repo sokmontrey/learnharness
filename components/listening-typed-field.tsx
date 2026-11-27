@@ -57,6 +57,7 @@ export function ListeningTypedField({
 				placeholder={placeholder}
 				data-testid="listening-type-field"
 				onChange={(e) => onChange(e.target.value)}
+onKeyDown={(e) => e.stopPropagation()}
 				className={cn(
 					"relative z-10 min-h-[6rem] w-full resize-y bg-transparent px-3 py-2 font-mono text-sm leading-relaxed caret-foreground selection:bg-primary/20",
 					value ? "text-transparent" : "text-foreground",

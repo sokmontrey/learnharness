@@ -61,12 +61,14 @@ import { SessionFind } from "@/components/session-find";
 import { SelectionToolbar } from "@/components/selection-toolbar";
 import { ExplainProvider, useExplain } from "@/components/explain-panel";
 import { MeaningInferProvider } from "@/components/meaning-infer-panel";
+import { ReadAloudProvider, ReadAloudButton } from "@/components/read-aloud";
 import { SessionMessageNavigation } from "@/components/session-navigation";
 import { PracticeDock } from "@/components/practice-dock";
 import { ThinkingCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { ExplainNoteCard } from "@/components/explain-note-card";
-import type { ExplainNoteDetails } from "@/src/core";
+import { MeaningInferNoteCard } from "@/components/meaning-infer-note-card";
+import type { ExplainNoteDetails, MeaningInferNoteDetails } from "@/src/core";
 import { TopBar } from "@/components/top-bar";
 import type { ArtifactPartProps, JobRecord, Phase3, QuestionAnswerData, TurnUsage, SessionPricing } from "@/src/core";
 import type { LhViewMessage } from "@/src/core";
@@ -88,7 +90,9 @@ import {
 	toolQuestionKind,
 	questionNeedsReveal,
 	listeningInputProblems,
+	parseListeningInput,
 } from "@/src/core";
+import { readAgentListeningPaused, writeAgentListeningPaused } from "@/lib/agent-listening-pause";
 import { selectionTextInScope } from "@/lib/transcript-selection";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
@@ -560,6 +564,35 @@ export function Chat({
 	}, []);
 
 	const pending = findPendingDockCall(messages);
+
+	const [agentListeningPaused, setAgentListeningPaused] = useState(() => readAgentListeningPaused(chatId));
+	useEffect(() => {
+		setAgentListeningPaused(readAgentListeningPaused(chatId));
+	}, [chatId]);
+	const setAgentListeningPausedPersist = useCallback(
+		(paused: boolean) => {
+			setAgentListeningPaused(paused);
+			writeAgentListeningPaused(chatId, paused);
+		},
+		[chatId],
+	);
+
+	const dockPending = useMemo(() => {
+		if (!pending) return null;
+		if (agentListeningPaused && pending.tool === "listening") return null;
+		return pending;
+	}, [pending, agentListeningPaused]);
+
+	const skippedListeningCallRef = useRef<string | null>(null);
+	useIsoLayoutEffect(() => {
+		if (!agentListeningPaused || pending?.tool !== "listening") return;
+		const id = pending.toolCallId;
+		if (skippedListeningCallRef.current === id) return;
+		skippedListeningCallRef.current = id;
+		const parsed = parseListeningInput(pending.input);
+		const label = parsed?.contextText?.trim() || "Listening practice";
+		void submitAnswer("listening", id, dismissedAnswer("listening", label));
+	}, [agentListeningPaused, pending, submitAnswer]);
 
 	const startManualListening = useCallback(() => {
 		const text = selectionTextInScope(sessionFindScopeRef.current);
@@ -1498,6 +1531,7 @@ export function Chat({
 	return (
 		<ExplainProvider chatId={chatId} columnRef={columnRef}>
 		<MeaningInferProvider chatId={chatId} columnRef={columnRef}>
+		<ReadAloudProvider>
 		<ChatActionsContext.Provider
 			value={{
 				chatId,
@@ -1760,6 +1794,8 @@ export function Chat({
 												return <GraphContextCard key={pi} data={part.data as GraphContextData} />;
 											case "data-explain-note":
 												return <ExplainNoteCard key={pi} data={part.data as ExplainNoteDetails} />;
+											case "data-meaning-infer-note":
+												return <MeaningInferNoteCard key={pi} data={part.data as MeaningInferNoteDetails} />;
 											case "data-compaction":
 												return <CompactionMomentDivider key={pi} data={part.data as CompactionDividerData} />;
 											case "data-compaction-cut":
@@ -1850,6 +1886,7 @@ export function Chat({
 									>
 									<AskTurnIndicators badges={askBadges.get(m.id ?? "") ?? []} onOpen={openAskBadge} />
 									<ExplainAskButton messageId={m.id ?? ""} prominent={m.id === lastAssistantId} />
+									<ReadAloudButton messageId={m.id ?? ""} prominent={m.id === lastAssistantId} />
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												const isLastPart = mi === messages.length - 1 && pi === m.parts.length - 1;
@@ -2012,7 +2049,7 @@ export function Chat({
 				    height morph (typing, a question growing the band, the
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
-					pending={pending}
+					pending={dockPending}
 					practice={activeProblem}
 					compactionRunning={compacting}
 					onSubmitThinking={submitThinking}
@@ -2076,6 +2113,8 @@ export function Chat({
 							placeholder={nextReady ? "Ask anything, or press Enter for the next one." : undefined}
 							onListenPractice={kind !== "practice" ? startManualListening : undefined}
 							listenNotice={listenNotice}
+							agentListeningPaused={kind !== "practice" ? agentListeningPaused : undefined}
+							onAgentListeningPausedChange={kind !== "practice" ? setAgentListeningPausedPersist : undefined}
 						/>
 						</div>
 					}
@@ -2168,6 +2207,7 @@ export function Chat({
 			}}
 		/>
 		</ChatActionsContext.Provider>
+		</ReadAloudProvider>
 		</MeaningInferProvider>
 		</ExplainProvider>
 	);

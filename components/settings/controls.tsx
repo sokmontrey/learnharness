@@ -9,7 +9,7 @@
  * control together) and the control itself locks — the row owns the dim.
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** A section block: pronounced mono heading + content. */
@@ -142,6 +142,66 @@ export function Toggle({
 				/>
 			)}
 		</button>
+	);
+}
+
+/** A compact horizontal range slider — label-less native input plus the
+ *  live value. Commits on RELEASE (pointerup) and on blur, so dragging
+ *  never spams a section PUT; ←/→ keys commit on keyup. The row's label
+ *  comes from the surrounding SettingsRow. */
+export function RangeSlider({
+	value,
+	min,
+	max,
+	step,
+	onCommit,
+	format,
+	ariaLabel,
+	testid,
+}: {
+	value: number;
+	min: number;
+	max: number;
+	step: number;
+	onCommit: (next: number) => void;
+	/** Display formatter for the live read-out (e.g. 0.7 → "0.70×"). */
+	format: (value: number) => string;
+	ariaLabel: string;
+	testid?: string;
+}) {
+	const [draft, setDraft] = useState(value);
+	const [dragging, setDragging] = useState(false);
+	// Follow the stored value when it changes from elsewhere, unless the
+	// user is mid-drag (a record write must not yank the thumb).
+	useEffect(() => {
+		if (!dragging) setDraft(value);
+	}, [value, dragging]);
+	const commit = (next: number) => {
+		setDragging(false);
+		if (next !== value) onCommit(next);
+	};
+	return (
+		<span className="flex items-center gap-2">
+			<input
+				type="range"
+				min={min}
+				max={max}
+				step={step}
+				value={draft}
+				aria-label={ariaLabel}
+				aria-valuetext={format(draft)}
+				data-testid={testid}
+				onPointerDown={() => setDragging(true)}
+				onChange={(e) => setDraft(Number(e.target.value))}
+				onPointerUp={(e) => commit(Number(e.currentTarget.value))}
+				onKeyUp={(e) => commit(Number(e.currentTarget.value))}
+				onBlur={(e) => commit(Number(e.currentTarget.value))}
+				className="h-1.5 w-36 cursor-pointer accent-primary"
+			/>
+			<span className="w-10 shrink-0 text-right font-ui text-xs tabular-nums text-muted-foreground" data-testid={testid ? `${testid}-value` : undefined}>
+				{format(draft)}
+			</span>
+		</span>
 	);
 }
 

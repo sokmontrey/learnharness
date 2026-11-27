@@ -75,7 +75,8 @@ export interface LhMarkerMessage {
 		| "practice-next"
 		| "problem-dismissed"
 		| "compaction"
-		| "explain-note";
+		| "explain-note"
+		| "meaning-infer-note";
 	/** The model-facing text ("" for plan blocks and explain notes — UI-only). */
 	content: string;
 	display: boolean;
@@ -203,6 +204,21 @@ export function newExplainNoteMessage(details: ExplainNoteDetails): LhMarkerMess
 		id: newMessageId(),
 		role: "custom",
 		customType: "explain-note",
+		content: "",
+		display: true,
+		details,
+		timestamp: Date.now(),
+	};
+}
+
+/** A kept "Deviner le sens" run (same UI-only archive pattern as explain-note). */
+export function newMeaningInferNoteMessage(
+	details: import("./meaning-infer.ts").MeaningInferNoteDetails,
+): LhMarkerMessage {
+	return {
+		id: newMessageId(),
+		role: "custom",
+		customType: "meaning-infer-note",
 		content: "",
 		display: true,
 		details,
@@ -585,7 +601,13 @@ export function toLlmMessages(messages: readonly AgentMessage[]): Message[] {
 			// learner-facing archive of something already explained, not new
 			// input for the teacher to react to; keeping it out of the model's
 			// context means inserting it never nudges or derails the lesson.
-			if (marker.customType === "plan-block" || marker.customType === "problem-dismissed" || marker.customType === "explain-note") continue;
+			if (
+				marker.customType === "plan-block" ||
+				marker.customType === "problem-dismissed" ||
+				marker.customType === "explain-note" ||
+				marker.customType === "meaning-infer-note"
+			)
+				continue;
 			// The ACTIVE compaction marker already rendered as the head —
 			// never twice. (Stale markers before the cut are unreachable; a
 			// marker whose cut could not resolve has no head and renders as

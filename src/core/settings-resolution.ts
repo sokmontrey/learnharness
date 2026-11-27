@@ -176,6 +176,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 		general: {
 			autoUpdate: record?.general?.autoUpdate ?? FACTORY_SETTINGS.general.autoUpdate,
 			dictationLanguage: record?.general?.dictationLanguage ?? FACTORY_SETTINGS.general.dictationLanguage,
+			readAloudRate: record?.general?.readAloudRate ?? FACTORY_SETTINGS.general.readAloudRate,
 		},
 		agent: {
 			models,

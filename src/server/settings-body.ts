@@ -23,7 +23,7 @@ import type {
 	ModelsSettings,
 	RoleModelOverride,
 } from "../core/settings.ts";
-import { BACKGROUND_MODEL_ROLES, COMPACTION_THRESHOLD_FLOOR, EXTRACTION_CHUNK_TOKENS_FLOOR, STORED_MODEL_SLOTS, isDictationLanguage } from "../core/settings.ts";
+import { BACKGROUND_MODEL_ROLES, COMPACTION_THRESHOLD_FLOOR, EXTRACTION_CHUNK_TOKENS_FLOOR, READ_ALOUD_RATE_MAX, READ_ALOUD_RATE_MIN, STORED_MODEL_SLOTS, isDictationLanguage } from "../core/settings.ts";
 import { WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
@@ -75,7 +75,8 @@ function asRecord(body: unknown): Record<string, unknown> | null {
 	return body as Record<string, unknown>;
 }
 
-/** general: { autoUpdate?: boolean, dictationLanguage?: DictationLanguage } */
+/** general: { autoUpdate?: boolean, dictationLanguage?: DictationLanguage,
+ *  readAloudRate?: number } */
 export function parseGeneralSettingsBody(body: unknown): SettingsBodyResult<GeneralSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -91,6 +92,20 @@ export function parseGeneralSettingsBody(body: unknown): SettingsBodyResult<Gene
 			return { ok: false, error: "dictationLanguage must be a supported dictation language" };
 		}
 		settings.dictationLanguage = raw.dictationLanguage;
+	}
+	if (raw.readAloudRate !== undefined) {
+		if (
+			typeof raw.readAloudRate !== "number" ||
+			!Number.isFinite(raw.readAloudRate) ||
+			raw.readAloudRate < READ_ALOUD_RATE_MIN ||
+			raw.readAloudRate > READ_ALOUD_RATE_MAX
+		) {
+			return {
+				ok: false,
+				error: `readAloudRate must be a number between ${READ_ALOUD_RATE_MIN} and ${READ_ALOUD_RATE_MAX}`,
+			};
+		}
+		settings.readAloudRate = Math.round(raw.readAloudRate * 100) / 100;
 	}
 	return { ok: true, settings };
 }

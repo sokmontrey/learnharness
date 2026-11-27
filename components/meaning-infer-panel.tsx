@@ -12,6 +12,7 @@ import {
 	MEANING_CLUE_RELATION_LABEL_FR,
 	isMeaningInferInsufficient,
 	type MeaningClueRelation,
+	type MeaningInferNoteDetails,
 	type MeaningInferResult,
 	type MeaningInferSuccess,
 } from "@/src/core";
@@ -63,6 +64,7 @@ export function MeaningInferProvider({
 	const [error, setError] = useState<string | null>(null);
 	const [guess, setGuess] = useState("");
 	const [confirmed, setConfirmed] = useState(false);
+	const [inserted, setInserted] = useState(false);
 	const [x, setX] = useState<number | null>(null);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const runId = useRef(0);
@@ -74,7 +76,35 @@ export function MeaningInferProvider({
 		setError(null);
 		setGuess("");
 		setConfirmed(false);
+		setInserted(false);
 	}, []);
+
+	const insert = useCallback(async () => {
+		if (!req || !result || isMeaningInferInsufficient(result)) return;
+		const success = result as MeaningInferSuccess;
+		const payload: MeaningInferNoteDetails = {
+			targetMessageId: req.targetMessageId,
+			pointer: req.pointer,
+			guess: guess.trim(),
+			target: success.target,
+			directGloss: success.directGloss,
+			helperHint: success.helperHint,
+			clues: success.clues,
+			definition: success.definition,
+			example: success.example,
+			caveat: success.caveat,
+		};
+		try {
+			const res = await fetch(`/api/chats/${chatId}/meaning-infer-note`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+			if (res.ok) setInserted(true);
+		} catch {
+			/* silent — learner can retry */
+		}
+	}, [req, result, guess, chatId]);
 
 	usePopoverDismiss(rootRef, req !== null, close);
 
@@ -86,6 +116,7 @@ export function MeaningInferProvider({
 			setResult(null);
 			setGuess("");
 			setConfirmed(false);
+			setInserted(false);
 			try {
 				const res = await fetch(`/api/chats/${chatId}/infer-meaning`, {
 					method: "POST",
@@ -185,10 +216,20 @@ export function MeaningInferProvider({
 
 						{status === "ready" && success && (
 							<div className="flex flex-col gap-3">
+								<div data-testid="meaning-infer-direct-gloss">
+									<div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+										En bref
+									</div>
+									<p className="text-sm leading-relaxed text-foreground">{success.directGloss}</p>
+									{success.helperHint?.trim() && (
+										<p className="mt-1.5 text-xs text-muted-foreground">{success.helperHint}</p>
+									)}
+								</div>
+
 								{success.clues.length > 0 && (
 									<div>
 										<div className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-											Indices dans le texte
+											Aide — indices dans le texte
 										</div>
 										<ul className="flex flex-col gap-2">
 											{success.clues.map((clue, i) => (
@@ -244,7 +285,7 @@ export function MeaningInferProvider({
 										</div>
 										<p className="text-sm">{guess.trim()}</p>
 										<div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-											Définition
+											Confirmation
 										</div>
 										<p className="text-sm text-foreground">{success.definition}</p>
 										<div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -261,6 +302,19 @@ export function MeaningInferProvider({
 							</div>
 						)}
 					</div>
+					{status === "ready" && success && confirmed && (
+						<div className="flex items-center justify-end gap-2 border-t border-border px-3 py-2">
+							<button
+								type="button"
+								data-testid="meaning-infer-panel-keep"
+								disabled={inserted}
+								onClick={() => void insert()}
+								className="rounded px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60"
+							>
+								{inserted ? "Gardé dans le fil" : "Garder dans le fil"}
+							</button>
+						</div>
+					)}
 				</div>
 			)}
 		</MeaningInferContext.Provider>
